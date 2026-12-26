@@ -2,6 +2,8 @@
   <img src="docs/assets/banner.svg" width="100%" alt="Agent Kernel">
 </h1>
 
+<p align="center"><strong>简体中文</strong> · <a href="README_en.md">English</a></p>
+
 <p align="center">
   <strong>用 Python 从零写一个 Agent 内核。</strong><br>
   从一次模型调用开始，跟踪提问怎样变成可验证的结果。
