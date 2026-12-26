@@ -1,94 +1,92 @@
-# Agent Kernel
+<h1 align="center">
+  <img src="docs/assets/banner.svg" width="100%" alt="Agent Kernel">
+</h1>
 
-这是一个从空白起点重建的通用 Agent Kernel 项目。
+<p align="center">
+  <strong>用 Python 从零写一个 Agent 内核。</strong><br>
+  从一次模型调用开始，跟踪提问怎样变成可验证的结果。
+</p>
 
-当前分支不兼容、不迁移旧项目。旧项目历史代码保留在 `main`，不作为本项目的代码、协议、测试或文档来源。
+<p align="center">
+  <a href="#跑通第一条测试"><strong>跑测试</strong></a> ·
+  <a href="#当前状态">进度</a> ·
+  <a href="docs/architecture.md">架构</a> ·
+  <a href="DEV_SPEC.md#6-项目排期">学习路线</a>
+</p>
+
+## 跑通第一条测试
+
+**问模型 18 + 24，程序怎样拿到整数 `42`？** 跑一次本地测试，看看适配器怎样解析返回的 JSON 文本，并按指定的类型检查结果。
+
+准备好 [uv](https://docs.astral.sh/uv/)，项目使用 Python 3.11。首次同步需要下载依赖。下面的测试使用预设的 HTTP 响应，无需 API Key。
+
+```bash
+git clone https://github.com/xukache/xukache-agent-kernel.git
+cd xukache-agent-kernel
+uv sync --locked
+uv run pytest -q tests/integration/model -k converts_json_content
+```
+
+看到 `1 passed` 后，打开[测试文件](tests/integration/model/test_volcengine_adapter.py)，搜索 `converts_json_content`。从这个函数可以看到三个步骤。
+
+1. [构造请求](src/agent_kernel/model/schemas.py) · `ModelRequest` 带上问题 `18 + 24` 和一份 JSON Schema，要求 `result` 是整数。
+2. [转换响应](src/adapters/model/volcengine.py) · 适配器解析响应，检查结果是否满足 Schema。如果返回了错误的字段或类型，测试也覆盖了相应的失败路径。
+3. [检查结果](tests/integration/model/test_volcengine_adapter.py) · 断言 `response.structured_output == {"result": 42}`，同时检查 `response.text is None`。
+
+想看同一个问题如何交给真实模型处理，可以读 [RD-001 真实对话用例](tests/real_dialogue/test_rd001_model.py)。它在本地测试之外单独启用，可能产生调用费用。
 
 ## 当前状态
 
-- 已完成 Model MVP，当前进入 Agent MVP 实现阶段。
-- 核心原语：`Agent`、`Workflow`、`Tool`、`Memory`、`Model`、`Runtime`。
-- 已确认 Execution 执行层：`Context`、`Hooks`、`Guardrails`、`Retry`、`Cancellation`、`Streaming`。
-- Core、Execution、支撑协议、Applications 和 Interfaces 已完成设计确认。
-- 当前完整开发规格：`DEV_SPEC v0.25`。第一至七章已确认学习目标、核心特点、技术决策、双轨验收、整体架构、8 个阶段 47 个任务的学习实施路线，以及从 Kernel 到完整 Agent 系统的演进路线。
-- 阶段 A 的 A1、A2、A3、A4、A5 已完成；阶段 B 的 B1 至 B6 已完成，RD-001 已通过真实 Provider 验收。
-- 六个 Core 的语义级公共契约、Python 类型表达策略、`src/agent_kernel` 物理目录和公开导入路径已经确认。
-- 第一条纵向切片将直接接入真实 Model Provider，不使用模拟模型。
-- Provider、模型、Endpoint、超时和能力配置位于 [`config/models.yaml`](config/models.yaml)；
-  `ANANHU_MODEL_CATALOG` 可切换 Model Catalog，API Key 仍通过环境变量注入。
-- 每个模块实现任务都必须新增真实用户对话输入输出场景，并累计回归此前全部真实对话场景。
-- 已完成 Model Core 的协议、错误语义、Volcengine Adapter、结构化输出、
-  Streaming 和 RD-001 真实 Provider 验收；Agent、Tool、Memory、Runtime、
-  Workflow 尚未开始实现。
-- 尚未发布架构版本；首个完整架构版本将在 Kernel 累计验收通过后创建。
+| 分支 | 可以从哪里开始 |
+| --- | --- |
+| [main](https://github.com/xukache/xukache-agent-kernel/tree/main) | Model MVP 已完成。阅读 [Model 协议](src/agent_kernel/model/protocols.py)、火山引擎适配器、结构化输出和流式响应。 |
+| [architecture](https://github.com/xukache/xukache-agent-kernel/tree/architecture) | 开发分支已完成 Agent MVP。查看[执行循环](https://github.com/xukache/xukache-agent-kernel/blob/architecture/src/agent_kernel/agent/engine.py)、轮次上限和 [RD-002](https://github.com/xukache/xukache-agent-kernel/blob/architecture/tests/real_dialogue/test_rd002_agent.py)。 |
 
-## 文档索引
-
-| 文档 | 作用 | 是否可覆盖 |
-|---|---|---|
-| [`DEV_SPEC.md`](DEV_SPEC.md) | 当前完整开发规格 | 可以持续更新 |
-| [`docs/architecture.md`](docs/architecture.md) | 技术架构导航、事实源和分册入口 | 可以持续更新 |
-| [`docs/api-contracts.md`](docs/api-contracts.md) | 当前程序化公共契约和未来外部接口建档规则 | 可以持续更新 |
-| [`docs/backend-conventions.md`](docs/backend-conventions.md) | Python 后端实现、边界和验证规范 | 可以持续更新 |
-| [`docs/dev-spec/README.md`](docs/dev-spec/README.md) | 开发规格版本目录、维护规则和历史索引 | 可以持续更新 |
-| [`docs/dev-spec/versions/`](docs/dev-spec/versions/) | 各版本新增和变更记录 | 已发布文档只读 |
-| [`docs/architecture/README.md`](docs/architecture/README.md) | 架构版本规则入口 | 可以持续更新 |
-| [`docs/architecture/00-overview.md`](docs/architecture/00-overview.md) | 六个核心原语和逻辑分层摘要 | 可以持续更新 |
-| [`docs/architecture/01-module-boundaries.md`](docs/architecture/01-module-boundaries.md) | 模块职责、所有权和依赖方向 | 可以持续更新 |
-| [`docs/architecture/02-runtime-data-flow.md`](docs/architecture/02-runtime-data-flow.md) | Agent、Tool、Memory 和 Workflow 数据流 | 可以持续更新 |
-| [`docs/architecture/03-public-contracts.md`](docs/architecture/03-public-contracts.md) | 公共类型、错误和状态策略摘要 | 可以持续更新 |
-| [`docs/architecture/10-evolution-rules.md`](docs/architecture/10-evolution-rules.md) | 架构演进和 Agent 修改检查清单 | 可以持续更新 |
-| [`docs/architecture/99-changelog.md`](docs/architecture/99-changelog.md) | 架构文档维护记录 | 可以持续更新 |
-| [`docs/architecture/versions/`](docs/architecture/versions/) | 架构版本完整正文 | 已发布正文只读 |
-| [`docs/superpowers/specs/`](docs/superpowers/specs/) | 模块、章节和阶段设计确认记录 | 当前设计阶段持续追加 |
-| `docs/superpowers/plans/` | 已确认设计的后续实施计划；目录尚未创建 | 实现阶段按需创建 |
-
-## 文档使用规则
-
-1. `DEV_SPEC.md` 是当前完整开发规格的唯一主线入口。
-2. `docs/architecture.md` 负责导航已确认架构，不复制完整规格。
-3. `docs/api-contracts.md` 和 `docs/backend-conventions.md` 分别维护调用边界与工程约定。
-4. 版本新增和变更记录放在 `docs/dev-spec/versions/`。
-5. 模块、章节和阶段确认记录放在 `docs/superpowers/specs/`。
-6. 改变系统边界时，进入实现前必须创建新的架构版本正文。
-7. 实施计划只能拆解已经确认的设计，不能反向决定架构。
-8. 未确认内容必须明确标记为“待确认”，不得创建对应代码目录。
-
-## 任务分支流程
-
-```text
-最新 architecture
-  -> 创建单任务分支
-  -> 逐项确认设计
-  -> 完成实现与验证
-  -> 用户确认任务结果
-  -> 勾选 DEV_SPEC 任务
-  -> 原子提交
-  -> 合并回 architecture
-```
-
-未经用户确认，不得在任务分支上提前勾选任务、提交任务结果或合并回 `architecture`。
+当前通过 Python 调用，暂未提供 Web 服务。Tool、Memory、Runtime 和 Workflow 还在设计阶段。各分支的任务状态见对应的开发规格第 6 章（[main](DEV_SPEC.md#6-项目排期) · [architecture](https://github.com/xukache/xukache-agent-kernel/blob/architecture/DEV_SPEC.md#6-项目排期)）。
 
 ## 阅读顺序
 
-第一次进入项目时：
+六个核心模块各自回答一个问题。下面是设计分工，已实现范围见[分支进度](#当前状态)。
 
-1. 阅读 `DEV_SPEC.md` 第 1 章，理解项目目标、边界和非目标。
-2. 阅读第 2 章，理解 Kernel 的七项核心特点。
-3. 阅读第 3 章，理解自研与复用边界、技术基线和延后决策。
-4. 阅读第 4 章，理解确定性测试、真实对话和模块完成门禁。
-5. 阅读第 5 章，理解整体架构、六个核心模块和四条数据流。
-6. 阅读第 6 章，查看 8 个阶段、47 个任务、里程碑和当前进度。
-7. 阅读第 7 章，理解 Kernel 后续如何演进为完整 Agent 系统。
-8. 查看 [`docs/superpowers/specs/README.md`](docs/superpowers/specs/README.md)，确认模块和章节的设计状态。
-9. 阅读 [`docs/architecture.md`](docs/architecture.md)，按任务进入对应架构分册。
-10. 修改公共契约或 Python 工程时，分别阅读 [`docs/api-contracts.md`](docs/api-contracts.md) 和 [`docs/backend-conventions.md`](docs/backend-conventions.md)。
-11. 修改规格或新增版本前，阅读 [`docs/dev-spec/README.md`](docs/dev-spec/README.md)。
+| 我想弄懂 | 从这里读 |
+| --- | --- |
+| 换一个模型服务，哪些代码要跟着改？ | [Model 的协议和适配器](docs/architecture/03-public-contracts.md) |
+| 谁决定再问一轮，谁执行工具调用？ | [Agent 与 Tool 的职责](docs/architecture/01-module-boundaries.md) |
+| 上一次对话的内容怎样进入下一次请求？ | [Memory 的读写路径](docs/architecture/02-runtime-data-flow.md) |
+| 多个步骤怎样衔接，谁负责启动和停止？ | [Workflow 与 Runtime 的分工](docs/architecture/00-overview.md) |
+
+[完整开发规格](DEV_SPEC.md) 按学习顺序组织了 8 个阶段、47 个任务。[第 4 章](DEV_SPEC.md#4-测试与验收) 说明本地测试和真实对话分别验证什么，[第 7 章](DEV_SPEC.md#7-从-agent-kernel-到完整-agent-系统) 讨论如何从内核扩展到业务应用。
 
 ## Model Catalog
 
-默认配置文件为 `config/models.yaml`。运行时可通过
-`ANANHU_MODEL_CATALOG=/path/to/models.yaml` 指定其他配置文件；配置中的
-`api_key_env` 只引用环境变量名，不把密钥写入 YAML。
+默认模型、服务地址和超时在 [config/models.yaml](config/models.yaml) 中配置。要使用另一份目录，设置 `ANANHU_MODEL_CATALOG` 指向相应的 YAML 文件。`api_key_env` 只填写环境变量名，密钥留在运行环境里。
 
-每个模块逐项确认后，才会进入实现计划和代码阶段。
+<details>
+<summary>运行本地回归测试，或准备真实模型验收</summary>
+
+```bash
+uv run pytest -q tests/unit tests/contract tests/architecture tests/integration
+```
+
+真实对话用例需要先按模型目录配置凭证，再显式设置 `ANANHU_REAL_MODEL_SMOKE=1`，运行 `uv run pytest -q tests/real_dialogue/test_rd001_model.py`。未启用时，用例会记录 `NOT RUN`。检查[验收记录](tests/support/real_dialogue_evidence.py)才能区分真实调用与未运行的情况。
+
+</details>
+
+## 文档索引
+
+- **理解设计** · [架构总览](docs/architecture.md) · [公共接口契约](docs/api-contracts.md) · [后端开发规范](docs/backend-conventions.md)
+- **追踪决策** · [设计确认记录](docs/superpowers/specs/README.md) · [规格版本规则](docs/dev-spec/README.md) · [规格变更](docs/dev-spec/versions/)
+- **维护边界** · [架构演进规则](docs/architecture/10-evolution-rules.md) · [架构版本](docs/architecture/README.md) · [历史正文](docs/architecture/versions/) · [维护记录](docs/architecture/99-changelog.md)
+
+<details>
+<summary>文档使用规则与任务分支流程</summary>
+
+### 文档使用规则
+
+`DEV_SPEC.md` 维护开发规格和任务状态，架构分册负责导航，设计记录保留确认依据。实施计划只拆解已确认的设计。变更系统边界前先创建新的完整架构版本，已发布的历史正文保持只读。
+
+### 任务分支流程
+
+从最新 `architecture` 创建独立任务分支。先确认设计，完成实现和验证，待用户确认结果后再更新对应的任务状态、提交并合并。纯文档任务保留当前进度。具体约定见 [AGENTS.md](AGENTS.md)。
+
+</details>
